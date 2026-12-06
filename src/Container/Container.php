@@ -189,7 +189,7 @@ class Container implements ArrayAccess
                 $args[] = $param->getDefaultValue();
                 continue;
             }
-            if ($param->allowsNull()) {
+            if ($type !== null && $param->allowsNull()) {
                 $args[] = null;
                 continue;
             }

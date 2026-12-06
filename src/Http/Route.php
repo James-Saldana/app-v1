@@ -112,6 +112,13 @@ class Route
                 $parameters[$key] = $value;
             }
         }
+        if (preg_match_all('#\{(\w+)\?\}#', $this->uri, $optional)) {
+            foreach ($optional[1] as $name) {
+                if (!array_key_exists($name, $parameters)) {
+                    $parameters[$name] = null;
+                }
+            }
+        }
         return true;
     }
 

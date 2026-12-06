@@ -25,7 +25,7 @@ return [
     },
 
     'Str helpers' => function () {
-        eq('FooBar', Str::studly('foo_bar-baz'), 'studly');
+        eq('FooBarBaz', Str::studly('foo_bar-baz'), 'studly');
         eq('fooBar', Str::camel('foo_bar'), 'camel');
         eq('foo_bar', Str::snake('FooBar'), 'snake');
         ok(Str::contains('hello world', 'world'), 'contains');
