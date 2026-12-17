@@ -4,7 +4,7 @@ namespace Kite\Http;
 
 use InvalidArgumentException;
 use Kite\Container\Container;
-use Kite\Container\ContainerException;
+use Kite\Exceptions\HttpException;
 
 class Router
 {
@@ -23,9 +23,48 @@ class Router
      */
     protected $groupStack = [];
 
-    public function __construct(Container $container)
+    /**
+     * @var \Kite\Http\MiddlewareResolver
+     */
+    protected $middlewareResolver;
+
+    /**
+     * @var bool
+     */
+    protected $throwHttpExceptions = false;
+
+    public function __construct(Container $container, ?MiddlewareResolver $middlewareResolver = null)
     {
         $this->container = $container;
+        $this->middlewareResolver = $middlewareResolver !== null ? $middlewareResolver : new MiddlewareResolver($container);
+    }
+
+    /**
+     * @param \Kite\Http\MiddlewareResolver $middlewareResolver
+     * @return $this
+     */
+    public function setMiddlewareResolver(MiddlewareResolver $middlewareResolver)
+    {
+        $this->middlewareResolver = $middlewareResolver;
+        return $this;
+    }
+
+    /**
+     * @return \Kite\Http\MiddlewareResolver
+     */
+    public function middlewareResolver()
+    {
+        return $this->middlewareResolver;
+    }
+
+    /**
+     * @param bool $throw
+     * @return $this
+     */
+    public function throwHttpExceptions($throw = true)
+    {
+        $this->throwHttpExceptions = (bool) $throw;
+        return $this;
     }
 
     /**
@@ -141,7 +180,14 @@ class Router
             return $this->runRoute($route, $request, $parameters);
         }
         if (count($allowed) > 0) {
-            return new Response('Method Not Allowed', 405, ['Allow' => implode(', ', array_unique($allowed))]);
+            $headers = ['Allow' => implode(', ', array_unique($allowed))];
+            if ($this->throwHttpExceptions) {
+                throw new HttpException(405, 'Method Not Allowed', $headers);
+            }
+            return new Response('Method Not Allowed', 405, $headers);
+        }
+        if ($this->throwHttpExceptions) {
+            throw new HttpException(404, 'Not Found');
         }
         return new Response('Not Found', 404);
     }
@@ -203,22 +249,12 @@ class Router
      */
     protected function runRoute(Route $route, Request $request, array $parameters)
     {
-        $container = $this->container;
-        $destination = function (Request $request) use ($container, $route, $parameters) {
+        $destination = function (Request $request) use ($route, $parameters) {
             $parameters['request'] = $request;
-            return $this->toResponse($container->call($route->action, $parameters));
+            return $this->toResponse($this->container->call($route->action, $parameters));
         };
-        foreach (array_reverse($route->middleware) as $name) {
-            $middleware = $container->make($name);
-            if (!is_object($middleware) || !method_exists($middleware, 'handle')) {
-                throw new ContainerException("Middleware [{$name}] must be an object with a handle() method.");
-            }
-            $next = $destination;
-            $destination = function (Request $request) use ($middleware, $next) {
-                return $middleware->handle($request, $next);
-            };
-        }
-        return $destination($request);
+        $pipes = $this->middlewareResolver->resolve($route->middleware);
+        return (new Pipeline($this->container))->send($request)->through($pipes)->then($destination);
     }
 
     /**

@@ -7,11 +7,18 @@ use Closure;
 use ReflectionClass;
 use ReflectionFunction;
 use ReflectionMethod;
+use Kite\Foundation\Http\FormRequest;
 use ReflectionNamedType;
 use ReflectionParameter;
 
 class Container implements ArrayAccess
 {
+    /**
+     * @var static|null
+     */
+    protected static $instance;
+
+
     /**
      * @var array<string, array{concrete: mixed, shared: bool}>
      */
@@ -176,13 +183,21 @@ class Container implements ArrayAccess
         $args = [];
         foreach ($parameters as $param) {
             $name = $param->getName();
-            if (array_key_exists($name, $primitives)) {
-                $args[] = $primitives[$name];
-                continue;
-            }
             $type = $param->getType();
-            if ($type instanceof ReflectionNamedType && !$type->isBuiltin()) {
-                $args[] = $this->make($type->getName());
+            $class = $type instanceof ReflectionNamedType && !$type->isBuiltin() ? $type->getName() : null;
+            if (array_key_exists($name, $primitives)) {
+                $value = $primitives[$name];
+                if ($class === null || $value instanceof $class) {
+                    $args[] = $value;
+                    continue;
+                }
+            }
+            if ($class !== null) {
+                $dependency = $this->make($class);
+                if ($dependency instanceof FormRequest) {
+                    $dependency->validateResolved();
+                }
+                $args[] = $dependency;
                 continue;
             }
             if ($param->isDefaultValueAvailable()) {
@@ -211,6 +226,23 @@ class Container implements ArrayAccess
             $abstract = $this->aliases[$abstract];
         }
         return $abstract;
+    }
+
+    /**
+     * @param \Kite\Container\Container|null $container
+     * @return void
+     */
+    public static function setInstance(?Container $container = null)
+    {
+        static::$instance = $container;
+    }
+
+    /**
+     * @return static|null
+     */
+    public static function getInstance()
+    {
+        return static::$instance;
     }
 
     /**

@@ -19,3 +19,25 @@ function eq($expected, $actual, $message = '')
         );
     }
 }
+
+function throws($expected, callable $callback)
+{
+    try {
+        $callback();
+    } catch (Throwable $e) {
+        if (!$e instanceof $expected) {
+            throw new Exception('Expected ' . $expected . ', got ' . get_class($e) . ': ' . $e->getMessage());
+        }
+        return $e;
+    }
+    throw new Exception('Expected ' . $expected . ' to be thrown, nothing was thrown.');
+}
+
+function temp_dir($prefix)
+{
+    $path = sys_get_temp_dir() . '/' . $prefix . '-' . bin2hex(random_bytes(6));
+    if (!is_dir($path)) {
+        mkdir($path, 0775, true);
+    }
+    return $path;
+}

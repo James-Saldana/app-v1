@@ -1,16 +1,29 @@
 {
     "name": "kite/framework",
-    "description": "Kite — a lightweight, zero-dependency PHP 7.4+ framework built around service providers.",
+    "description": "Kite — a lightweight, zero-dependency PHP framework with routing, middleware groups, sessions, validation, rate limiting and a console.",
     "type": "library",
     "license": "MIT",
-    "keywords": ["framework", "php", "service-provider", "router", "console"],
+    "keywords": [
+        "framework",
+        "php",
+        "service-provider",
+        "router",
+        "console",
+        "sessions",
+        "validation",
+        "middleware",
+        "rate-limiting"
+    ],
     "require": {
         "php": ">=7.4"
     },
     "autoload": {
         "psr-4": {
             "Kite\\": "src/"
-        }
+        },
+        "files": [
+            "src/Support/helpers.php"
+        ]
     },
     "scripts": {
         "test": "php tests/run.php"
