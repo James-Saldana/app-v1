@@ -25,6 +25,7 @@ class Response
         404 => 'Not Found',
         405 => 'Method Not Allowed',
         409 => 'Conflict',
+        419 => 'Page Expired',
         422 => 'Unprocessable Entity',
         429 => 'Too Many Requests',
         500 => 'Internal Server Error',

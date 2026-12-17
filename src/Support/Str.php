@@ -102,4 +102,19 @@ class Str
         }
         return rtrim(substr($value, 0, $limit)) . $end;
     }
+
+    /**
+     * @param string $pattern
+     * @param string $value
+     * @return bool
+     */
+    public static function is($pattern, $value)
+    {
+        if ($pattern === $value) {
+            return true;
+        }
+        $pattern = preg_quote($pattern, '#');
+        $pattern = str_replace('\*', '.*', $pattern);
+        return (bool) preg_match('#^' . $pattern . '\z#u', $value);
+    }
 }

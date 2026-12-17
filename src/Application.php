@@ -6,11 +6,16 @@ use InvalidArgumentException;
 use Kite\Config\Repository;
 use Kite\Container\Container;
 use Kite\Container\ServiceProvider;
+use Kite\Foundation\Http\Kernel;
 use Kite\Http\Request;
 use Kite\Http\Response;
 use Kite\Providers\ConsoleServiceProvider;
 use Kite\Providers\ExceptionServiceProvider;
+use Kite\Providers\RateLimitingServiceProvider;
 use Kite\Providers\RoutingServiceProvider;
+use Kite\Providers\SessionServiceProvider;
+use Kite\Providers\ValidationServiceProvider;
+use Kite\Providers\ViewServiceProvider;
 use Throwable;
 
 class Application extends Container
@@ -28,6 +33,10 @@ class Application extends Container
     protected $coreProviders = [
         ExceptionServiceProvider::class,
         RoutingServiceProvider::class,
+        SessionServiceProvider::class,
+        ViewServiceProvider::class,
+        ValidationServiceProvider::class,
+        RateLimitingServiceProvider::class,
         ConsoleServiceProvider::class,
     ];
 
@@ -67,6 +76,7 @@ class Application extends Container
         $this->instance(Container::class, $this);
         $this->instance(Application::class, $this);
         $this->instance('config', new Repository());
+        Container::setInstance($this);
     }
 
     protected function loadConfiguration()
@@ -133,6 +143,24 @@ class Application extends Container
     }
 
     /**
+     * @param string|null $path
+     * @return string
+     */
+    public function storagePath($path = null)
+    {
+        return $this->basePath('storage' . ($path !== null ? '/' . ltrim($path, '/') : ''));
+    }
+
+    /**
+     * @param string|null $path
+     * @return string
+     */
+    public function viewPath($path = null)
+    {
+        return $this->basePath('views' . ($path !== null ? '/' . ltrim($path, '/') : ''));
+    }
+
+    /**
      * @return string
      */
     public function environment()
@@ -149,13 +177,30 @@ class Application extends Container
         $this->instance('request', $request);
         $this->instance(Request::class, $request);
         $this->boot();
+        $kernel = $this->httpKernel();
         try {
-            return $this->make('router')->dispatch($request);
+            $response = $kernel->handle($request);
         } catch (Throwable $e) {
             $handler = $this->make('exception.handler');
             $handler->report($e);
-            return $handler->render($request, $e);
+            $response = $handler->render($request, $e);
         }
+        $kernel->terminate($request, $response);
+        return $response;
+    }
+
+    /**
+     * @return \Kite\Foundation\Http\Kernel
+     */
+    public function httpKernel()
+    {
+        if (!$this->bound('http.kernel')) {
+            $kernel = $this->make('config')->get('app.kernel', Kernel::class);
+            $this->singleton('http.kernel', function ($app) use ($kernel) {
+                return new $kernel($app);
+            });
+        }
+        return $this->make('http.kernel');
     }
 
     /**
